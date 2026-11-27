@@ -108,7 +108,7 @@
 
                     <div class="tab-content" id="tabFeed">
                         <ul class="activity-log" id="activityLog">
-                            <li>Welcome to Chowka Bara! All 4 coins are in your Home '✕'.</li>
+                            <li>Welcome to Chowka Bara! All 4 coins start in Home '✕'.</li>
                         </ul>
                     </div>
 
@@ -126,70 +126,77 @@
         </main>
     </div>
 
-    <!-- Mode Selector Modal -->
-    <div class="modal-overlay hidden" id="modeModal">
-        <div class="modal-dialog">
-            <div class="modal-header">
-                <h2>Choose Game Mode</h2>
-                <button class="close-modal-btn" data-close="modeModal">&times;</button>
+    <!-- INITIAL LANDING / WELCOME SETUP MODAL -->
+    <div class="modal-overlay" id="welcomeModal">
+        <div class="modal-dialog welcome-dialog">
+            <div class="welcome-header">
+                <div class="welcome-symbol">☸</div>
+                <h2>CHOWKA BARA</h2>
+                <span class="welcome-badge">Classical 5×5 Board Game</span>
+                <p class="welcome-sub">How many human players are playing?</p>
             </div>
-            <div class="modal-body">
-                <div class="mode-options-grid">
-                    <!-- Option 1: Pass & Play -->
-                    <div class="mode-card active" data-mode="local">
-                        <div class="mode-icon">👥</div>
-                        <h3>Pass & Play (Local)</h3>
-                        <p>Play with 2, 3, or 4 friends sharing the same screen.</p>
-                        <div class="player-count-picker">
-                            <span>Players:</span>
-                            <button class="count-btn" data-count="2">2</button>
-                            <button class="count-btn" data-count="3">3</button>
-                            <button class="count-btn active" data-count="4">4</button>
-                        </div>
-                        <button id="startLocalBtn" class="btn btn-primary mode-action-btn">Start Local Game</button>
-                    </div>
+            
+            <div class="welcome-player-cards">
+                <button class="player-select-card" data-players="1">
+                    <div class="card-icon">👤</div>
+                    <div class="card-title">1 Player (Solo)</div>
+                    <div class="card-desc">You play as Red vs <strong>3 AI Bots</strong></div>
+                    <span class="card-badge">Instant Play</span>
+                </button>
 
-                    <!-- Option 2: Play vs AI -->
-                    <div class="mode-card" data-mode="bot">
-                        <div class="mode-icon">🤖</div>
-                        <h3>Play vs AI Bots</h3>
-                        <p>Play single-player against smart computer opponents.</p>
-                        <div class="bot-count-picker">
-                            <span>Opponents:</span>
-                            <button class="bot-btn" data-bots="1">1 Bot</button>
-                            <button class="bot-btn" data-bots="2">2 Bots</button>
-                            <button class="bot-btn active" data-bots="3">3 Bots</button>
-                        </div>
-                        <button id="startBotBtn" class="btn btn-primary mode-action-btn">Play vs AI</button>
-                    </div>
+                <button class="player-select-card" data-players="2">
+                    <div class="card-icon">👥</div>
+                    <div class="card-title">2 Players</div>
+                    <div class="card-desc">2 Humans + <strong>2 AI Bots</strong></div>
+                </button>
 
-                    <!-- Option 3: Online Multiplayer -->
-                    <div class="mode-card full-span" data-mode="online">
-                        <div class="mode-icon">🌐</div>
-                        <h3>Online Multiplayer (Auto AI Fallback)</h3>
-                        <p>Play with friends in real time. If only 1, 2, or 3 players join, remaining seats are filled by AI!</p>
-                        
-                        <div class="online-inputs">
-                            <input type="text" id="onlinePlayerName" placeholder="Your Name" maxlength="15" value="Player 1">
-                            <div class="online-actions-row">
-                                <button id="createRoomBtn" class="btn btn-gold">Create Room</button>
-                                <div class="join-group">
-                                    <input type="text" id="joinRoomCode" placeholder="Room Code (e.g. 7B3F)" maxlength="6">
-                                    <button id="joinRoomBtn" class="btn btn-primary">Join Room</button>
-                                </div>
-                            </div>
-                        </div>
+                <button class="player-select-card" data-players="3">
+                    <div class="card-icon">👥👤</div>
+                    <div class="card-title">3 Players</div>
+                    <div class="card-desc">3 Humans + <strong>1 AI Bot</strong></div>
+                </button>
 
-                        <!-- Waiting Room Section -->
-                        <div class="lobby-waiting hidden" id="lobbyWaiting">
-                            <h4>Room Code: <span id="lobbyCodeSpan" class="gold-text">----</span></h4>
-                            <div class="lobby-players-list" id="lobbyPlayersList"></div>
-                            <div class="lobby-buttons">
-                                <button id="lobbyStartBtn" class="btn btn-gold hidden">Start Game (Auto-fill AI)</button>
-                                <span id="lobbyStatusMsg" class="waiting-text">Waiting for host to start...</span>
-                            </div>
-                        </div>
-                    </div>
+                <button class="player-select-card" data-players="4">
+                    <div class="card-icon">👥👥</div>
+                    <div class="card-title">4 Players</div>
+                    <div class="card-desc"><strong>4 Humans</strong> (All human)</div>
+                </button>
+            </div>
+
+            <!-- Multiplayer options (appears when 2, 3, or 4 players chosen) -->
+            <div class="multi-choice-section hidden" id="multiChoiceSection">
+                <div class="section-divider"><span>CHOOSE HOW TO PLAY</span></div>
+                <div class="multi-choice-grid">
+                    <button class="choice-card" id="chooseOnlineBtn">
+                        <div class="choice-icon">🌐</div>
+                        <h4>Create Online Room</h4>
+                        <p>Share invite link / code with friends on their own phones!</p>
+                    </button>
+                    <button class="choice-card" id="choosePassPlayBtn">
+                        <div class="choice-icon">📱</div>
+                        <h4>Pass & Play (Same Screen)</h4>
+                        <p>Take turns on this device (remaining slots played by AI).</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Join Existing Room Bar -->
+            <div class="join-existing-section">
+                <div class="section-divider"><span>OR JOIN AN EXISTING GAME</span></div>
+                <div class="join-group-row">
+                    <input type="text" id="welcomeJoinCode" placeholder="Enter Room Code (e.g. 7B3F)" maxlength="6">
+                    <button id="welcomeJoinBtn" class="btn btn-gold">Join Room</button>
+                </div>
+            </div>
+
+            <!-- Online Room Lobby Waiting Area (shown when in room) -->
+            <div class="lobby-waiting hidden" id="lobbyWaiting">
+                <h4>Room Code: <span id="lobbyCodeSpan" class="gold-text">----</span></h4>
+                <p style="font-size: 12px; color: var(--text-muted);">Share this code or invite link with friends to join!</p>
+                <div class="lobby-players-list" id="lobbyPlayersList"></div>
+                <div class="lobby-buttons">
+                    <button id="lobbyStartBtn" class="btn btn-gold hidden">Start Game (Auto-fill AI for missing slots)</button>
+                    <span id="lobbyStatusMsg" class="waiting-text">Waiting for host to start...</span>
                 </div>
             </div>
         </div>

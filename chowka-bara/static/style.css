@@ -820,25 +820,25 @@ body {
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(5px);
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(6px);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 1000;
-    padding: 20px;
+    padding: 16px;
 }
 
 .modal-dialog {
     background: var(--bg-card);
     border: 2px solid var(--wood-border);
     border-radius: var(--radius-lg);
-    max-width: 620px;
+    max-width: 640px;
     width: 100%;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 30px var(--gold-glow);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 35px var(--gold-glow);
     display: flex;
     flex-direction: column;
-    max-height: 90vh;
+    max-height: 92vh;
     animation: modalPop 0.25s ease;
 }
 
@@ -883,6 +883,228 @@ body {
     overflow-y: auto;
 }
 
+/* --- INITIAL WELCOME SETUP MODAL STYLING --- */
+.welcome-dialog {
+    padding: 24px;
+    text-align: center;
+    align-items: center;
+}
+
+.welcome-header {
+    margin-bottom: 20px;
+}
+
+.welcome-symbol {
+    font-size: 38px;
+    color: var(--gold);
+    margin-bottom: 4px;
+}
+
+.welcome-header h2 {
+    font-family: var(--font-heading);
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--gold-bright);
+    letter-spacing: 2px;
+}
+
+.welcome-badge {
+    display: inline-block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--gold);
+    background: rgba(212, 175, 55, 0.15);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    padding: 2px 10px;
+    border-radius: 12px;
+    margin-top: 4px;
+    margin-bottom: 10px;
+}
+
+.welcome-sub {
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+/* 4 Player Selection Cards */
+.welcome-player-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    width: 100%;
+    margin-bottom: 16px;
+}
+
+.player-select-card {
+    background: #1f150e;
+    border: 1.5px solid var(--wood-border);
+    border-radius: var(--radius-md);
+    padding: 16px 14px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    transition: all 0.22s ease;
+    color: var(--text-main);
+    position: relative;
+    overflow: hidden;
+}
+
+.player-select-card:hover {
+    border-color: var(--gold);
+    background: #2a1b12;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px var(--gold-glow);
+}
+
+.player-select-card.active {
+    border-color: var(--gold-bright);
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.18), #271a12);
+    box-shadow: 0 0 16px var(--gold-glow);
+}
+
+.player-select-card .card-icon {
+    font-size: 28px;
+    margin-bottom: 6px;
+}
+
+.player-select-card .card-title {
+    font-family: var(--font-heading);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    margin-bottom: 4px;
+}
+
+.player-select-card .card-desc {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.card-badge {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    font-size: 9px;
+    background: #00b894;
+    color: #fff;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-weight: bold;
+}
+
+/* Section Divider */
+.section-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 16px 0 12px 0;
+    width: 100%;
+}
+
+.section-divider::before,
+.section-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+.section-divider span {
+    padding: 0 10px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--gold);
+    font-weight: 700;
+}
+
+/* Multiplayer Choice Section (Online vs Pass & Play) */
+.multi-choice-section {
+    width: 100%;
+    margin-top: 8px;
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.multi-choice-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+}
+
+.choice-card {
+    background: #23160e;
+    border: 1.5px solid var(--wood-border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    cursor: pointer;
+    text-align: center;
+    color: var(--text-main);
+    transition: 0.2s;
+}
+
+.choice-card:hover {
+    border-color: var(--gold);
+    background: #2e1d13;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px var(--gold-glow);
+}
+
+.choice-card .choice-icon {
+    font-size: 26px;
+    margin-bottom: 4px;
+}
+
+.choice-card h4 {
+    font-size: 13px;
+    color: var(--gold-bright);
+    margin-bottom: 4px;
+}
+
+.choice-card p {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.3;
+}
+
+/* Join Existing Room Section */
+.join-existing-section {
+    width: 100%;
+    margin-top: 10px;
+}
+
+.join-group-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    max-width: 380px;
+    margin: 0 auto;
+}
+
+.join-group-row input {
+    flex: 1;
+    background: #180f0a;
+    border: 1px solid var(--wood-border);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    color: var(--text-main);
+    font-size: 13px;
+    text-align: center;
+    letter-spacing: 1px;
+}
+
+.join-group-row input:focus {
+    outline: none;
+    border-color: var(--gold);
+}
+
 /* Leaderboard Tables */
 .leaderboard-table {
     width: 100%;
@@ -908,76 +1130,7 @@ body {
     background: rgba(255, 255, 255, 0.03);
 }
 
-/* Mode Options Grid */
-.mode-options-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
-
-.mode-card {
-    background: #231811;
-    border: 1px solid var(--wood-border);
-    border-radius: var(--radius-md);
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: 0.2s;
-}
-
-.mode-card:hover {
-    border-color: var(--gold);
-}
-
-.mode-card.full-span {
-    grid-column: span 2;
-}
-
-.mode-icon {
-    font-size: 28px;
-}
-
-.mode-card h3 {
-    font-size: 16px;
-    color: var(--gold);
-}
-
-.mode-card p {
-    font-size: 12px;
-    color: var(--text-muted);
-    line-height: 1.4;
-}
-
-.player-count-picker,
-.bot-count-picker {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text-muted);
-    margin: 4px 0;
-}
-
-.count-btn,
-.bot-btn {
-    background: #332319;
-    border: 1px solid var(--wood-border);
-    color: var(--text-main);
-    padding: 4px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    cursor: pointer;
-}
-
-.count-btn.active,
-.bot-btn.active {
-    background: var(--gold);
-    color: var(--bg-dark);
-    font-weight: 700;
-    border-color: var(--gold);
-}
-
+/* Buttons */
 .btn-primary {
     background: linear-gradient(135deg, #c4962b, #8a6414);
     color: #fff;
@@ -998,38 +1151,6 @@ body {
     padding: 10px 18px;
 }
 
-.online-inputs {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 6px;
-}
-
-.online-inputs input {
-    background: #19100a;
-    border: 1px solid var(--wood-border);
-    border-radius: var(--radius-sm);
-    padding: 8px 12px;
-    color: var(--text-main);
-    font-size: 13px;
-}
-
-.online-actions-row {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.join-group {
-    display: flex;
-    gap: 6px;
-    flex: 1;
-}
-
-.join-group input {
-    flex: 1;
-}
-
 .lobby-waiting {
     margin-top: 14px;
     padding: 14px;
@@ -1039,6 +1160,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    width: 100%;
 }
 
 .gold-text {
@@ -1217,11 +1339,11 @@ body {
         flex-wrap: wrap;
     }
 
-    .mode-options-grid {
+    .welcome-player-cards {
         grid-template-columns: 1fr;
     }
 
-    .mode-card.full-span {
-        grid-column: span 1;
+    .multi-choice-grid {
+        grid-template-columns: 1fr;
     }
 }

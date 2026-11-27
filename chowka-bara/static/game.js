@@ -1,7 +1,10 @@
 /**
  * Chowka Bara (Classical 5x5 Indian Board Game)
- * Client Engine supporting Local Pass & Play, AI Bots, Jodi Pairing in Inner Ring,
- * and Online Multiplayer WebSockets with Server AI Fallback & Persistent Leaderboard.
+ * Client Engine supporting:
+ * - Initial Landing Setup (1 Player vs 3 AI Bots, or 2/3/4 Players)
+ * - Online Multiplayer Rooms with Instant Links and Server AI Auto-Fill
+ * - Jodi (Double Coin Pairing) in Sacred Terracotta Inner Ring
+ * - SQLite Persistent Records & Hall of Fame Leaderboard
  */
 
 const PLAYER_PATHS = {
@@ -29,9 +32,8 @@ const PLAYER_NAMES = ["Red", "Blue", "Green", "Yellow"];
 
 class ChowkaBaraApp {
     constructor() {
-        this.mode = "local"; // "local", "bot", "online"
-        this.playerCount = 4;
-        this.botCount = 3;
+        this.mode = "local"; // "local", "online"
+        this.selectedHumanCount = 1;
         this.activePlayerIndex = 0;
         this.canRoll = true;
         this.currentRoll = null; // { cowries: [0/1], points: int, bonus: bool }
@@ -42,7 +44,7 @@ class ChowkaBaraApp {
         this.players = [];
         this.rankings = [];
         this.moveHistory = [];
-        this.potentialPair = null; // { p1, p2 } if 2 coins can pair on current square
+        this.potentialPair = null;
         
         // Online WebSocket state
         this.ws = null;
@@ -55,7 +57,6 @@ class ChowkaBaraApp {
         this.initBoard();
         this.bindEvents();
         this.checkURLParams();
-        this.startLocalGame(4);
     }
 
     initDOM() {
@@ -73,7 +74,8 @@ class ChowkaBaraApp {
         this.pairJodiBtn = document.getElementById("pairJodiBtn");
         
         // Modals
-        this.modeModal = document.getElementById("modeModal");
+        this.welcomeModal = document.getElementById("welcomeModal");
+        this.multiChoiceSection = document.getElementById("multiChoiceSection");
         this.rulesModal = document.getElementById("rulesModal");
         this.victoryModal = document.getElementById("victoryModal");
         this.leaderboardModal = document.getElementById("leaderboardModal");
@@ -128,7 +130,6 @@ class ChowkaBaraApp {
                     cell.classList.add("inner-cell");
                 }
 
-                // Pawns cluster container
                 const cluster = document.createElement("div");
                 cluster.className = "pawns-cluster";
                 cluster.setAttribute("id", `cluster-${r}-${c}`);
@@ -152,8 +153,8 @@ class ChowkaBaraApp {
             }
         });
 
-        // Navigation & Modal triggers
-        document.getElementById("modeModalBtn").addEventListener("click", () => this.openModal(this.modeModal));
+        // Navigation triggers
+        document.getElementById("modeModalBtn").addEventListener("click", () => this.openWelcomeSetup());
         document.getElementById("rulesBtn").addEventListener("click", () => this.openModal(this.rulesModal));
         document.getElementById("leaderboardBtn").addEventListener("click", () => this.openLeaderboard());
         
@@ -167,36 +168,50 @@ class ChowkaBaraApp {
         // Jodi Pairing Button
         this.pairJodiBtn.addEventListener("click", () => this.handlePairClick());
 
-        // Mode Modal selections
-        document.querySelectorAll(".count-btn").forEach(btn => {
+        // Initial Welcome Player Selection Cards
+        document.querySelectorAll(".player-select-card").forEach(btn => {
             btn.addEventListener("click", (e) => {
-                document.querySelectorAll(".count-btn").forEach(b => b.classList.remove("active"));
+                const count = parseInt(e.currentTarget.getAttribute("data-players"));
+                this.selectedHumanCount = count;
+                document.querySelectorAll(".player-select-card").forEach(c => c.classList.remove("active"));
                 e.currentTarget.classList.add("active");
-                this.playerCount = parseInt(e.currentTarget.getAttribute("data-count"));
+
+                if (count === 1) {
+                    // Instant Solo Play: You vs 3 AI Bots!
+                    this.multiChoiceSection.classList.add("hidden");
+                    this.closeModal(this.welcomeModal);
+                    this.startStandardGame(1);
+                } else {
+                    // Show options: Create Online Room OR Pass & Play (Same Screen)
+                    this.multiChoiceSection.classList.remove("hidden");
+                    this.multiChoiceSection.scrollIntoView({ behavior: 'smooth' });
+                }
             });
         });
 
-        document.getElementById("startLocalBtn").addEventListener("click", () => {
-            this.closeModal(this.modeModal);
-            this.startLocalGame(this.playerCount);
+        // Multi-choice triggers
+        document.getElementById("chooseOnlineBtn").addEventListener("click", () => {
+            this.createOnlineRoom();
         });
 
-        document.querySelectorAll(".bot-btn").forEach(btn => {
-            btn.addEventListener("click", (e) => {
-                document.querySelectorAll(".bot-btn").forEach(b => b.classList.remove("active"));
-                e.currentTarget.classList.add("active");
-                this.botCount = parseInt(e.currentTarget.getAttribute("data-bots"));
+        document.getElementById("choosePassPlayBtn").addEventListener("click", () => {
+            this.closeModal(this.welcomeModal);
+            this.startStandardGame(this.selectedHumanCount);
+        });
+
+        // Join Room from Welcome Modal
+        document.getElementById("welcomeJoinBtn").addEventListener("click", () => {
+            const code = document.getElementById("welcomeJoinCode").value.trim().toUpperCase();
+            if (!code) {
+                alert("Please enter a room code.");
+                return;
+            }
+            this.connectWS(() => {
+                this.sendWS({ action: "join_room", code: code, name: "Player" });
             });
-        });
-
-        document.getElementById("startBotBtn").addEventListener("click", () => {
-            this.closeModal(this.modeModal);
-            this.startBotGame(this.botCount + 1);
         });
 
         // Online triggers
-        document.getElementById("createRoomBtn").addEventListener("click", () => this.createOnlineRoom());
-        document.getElementById("joinRoomBtn").addEventListener("click", () => this.joinOnlineRoom());
         document.getElementById("lobbyStartBtn").addEventListener("click", () => this.startOnlineGameByHost());
         document.getElementById("copyInviteBtn").addEventListener("click", () => this.copyInviteLink());
 
@@ -232,10 +247,8 @@ class ChowkaBaraApp {
             this.closeModal(this.victoryModal);
             if (this.mode === "online" && this.isHost) {
                 this.sendWS({ action: "restart" });
-            } else if (this.mode === "bot") {
-                this.startBotGame(this.botCount + 1);
             } else {
-                this.startLocalGame(this.playerCount);
+                this.startStandardGame(this.selectedHumanCount);
             }
         });
     }
@@ -244,9 +257,22 @@ class ChowkaBaraApp {
         const urlParams = new URLSearchParams(window.location.search);
         const room = urlParams.get("room");
         if (room) {
-            document.getElementById("joinRoomCode").value = room.toUpperCase();
-            this.openModal(this.modeModal);
+            this.openModal(this.welcomeModal);
+            document.getElementById("welcomeJoinCode").value = room.toUpperCase();
+            this.connectWS(() => {
+                this.sendWS({ action: "join_room", code: room.toUpperCase(), name: "Player" });
+            });
+        } else {
+            // Show initial landing screen asking player count
+            this.openWelcomeSetup();
         }
+    }
+
+    openWelcomeSetup() {
+        this.multiChoiceSection.classList.add("hidden");
+        this.lobbyWaiting.classList.add("hidden");
+        document.querySelectorAll(".player-select-card").forEach(c => c.classList.remove("active"));
+        this.openModal(this.welcomeModal);
     }
 
     openModal(modal) {
@@ -258,70 +284,26 @@ class ChowkaBaraApp {
     }
 
     /* -------------------------------------------------------------
-       LEADERBOARD & RECORDS FROM BACKEND (SQLite)
+       GAME SETUP: ALL 4 COINS START IN HOME 'X' (STEP 0)
+       humanCount: 1..4 (remaining slots played by smart AI Bots)
        ------------------------------------------------------------- */
-    async openLeaderboard() {
-        this.openModal(this.leaderboardModal);
-        const tbodyLeaders = document.getElementById("leaderboardTbody");
-        const tbodyRecent = document.getElementById("recentGamesTbody");
-        
-        try {
-            const [respL, respR] = await Promise.all([
-                fetch("/api/leaderboard"),
-                fetch("/api/records")
-            ]);
-            const leaders = await respL.json();
-            const recent = await respR.json();
-
-            if (leaders.length === 0) {
-                tbodyLeaders.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No records yet. Play a game to enter the Hall of Fame!</td></tr>`;
-            } else {
-                tbodyLeaders.innerHTML = leaders.map((l, i) => `
-                    <tr>
-                        <td style="font-weight:bold; color: var(--gold-bright);">#${i + 1}</td>
-                        <td style="font-weight:bold;">${l.name}</td>
-                        <td>${l.played}</td>
-                        <td style="color:#00b894; font-weight:bold;">${l.won}</td>
-                        <td style="color:#e67e22;">${l.cuts}</td>
-                        <td>${l.win_rate}%</td>
-                    </tr>
-                `).join("");
-            }
-
-            if (recent.length === 0) {
-                tbodyRecent.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No matches recorded yet.</td></tr>`;
-            } else {
-                tbodyRecent.innerHTML = recent.map(r => `
-                    <tr>
-                        <td style="font-family:monospace; color:var(--gold);">${r.room_code}</td>
-                        <td style="font-weight:bold; color:${r.winner_color};">${r.winner_name}</td>
-                        <td>${r.human_players}P + ${r.bot_players} AI</td>
-                        <td>${r.turns}</td>
-                        <td>${r.cuts}</td>
-                        <td style="font-size:11px; color:var(--text-muted);">${r.date.split(' ')[0]}</td>
-                    </tr>
-                `).join("");
-            }
-        } catch (e) {
-            tbodyLeaders.innerHTML = `<tr><td colspan="6" style="color:#d63031;">Failed to load records from server.</td></tr>`;
-        }
-    }
-
-    /* -------------------------------------------------------------
-       LOCAL & BOT SETUP WITH ALL 4 COINS AT HOME 'X'
-       ------------------------------------------------------------- */
-    startLocalGame(count = 4) {
+    startStandardGame(humanCount = 1) {
         this.disconnectWS();
         this.mode = "local";
-        this.playerCount = count;
+        this.selectedHumanCount = humanCount;
         this.roomPill.classList.add("hidden");
 
         this.players = [];
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < 4; i++) {
+            const isHuman = (i < humanCount);
+            const name = isHuman 
+                ? (humanCount === 1 ? "You (Red)" : `Player ${i + 1} (${PLAYER_NAMES[i]})`)
+                : `Bot ${PLAYER_NAMES[i]} 🤖`;
+
             this.players.push({
                 index: i,
-                name: `${PLAYER_NAMES[i]}`,
-                isBot: false,
+                name: name,
+                isBot: !isHuman,
                 color: PLAYER_COLORS[i],
                 hasCut: false,
                 pawns: [
@@ -333,49 +315,12 @@ class ChowkaBaraApp {
             });
         }
         this.resetGameState();
-        this.logMessage(`🎮 Local game started with ${count} players.`);
-    }
-
-    startBotGame(totalPlayers = 4) {
-        this.disconnectWS();
-        this.mode = "bot";
-        this.playerCount = totalPlayers;
-        this.roomPill.classList.add("hidden");
-
-        this.players = [];
-        // Human Red
-        this.players.push({
-            index: 0,
-            name: "You (Red)",
-            isBot: false,
-            color: PLAYER_COLORS[0],
-            hasCut: false,
-            pawns: [
-                { id: 0, step: 0, finished: false, pairId: null },
-                { id: 1, step: 0, finished: false, pairId: null },
-                { id: 2, step: 0, finished: false, pairId: null },
-                { id: 3, step: 0, finished: false, pairId: null }
-            ]
-        });
-
-        // Bots
-        for (let i = 1; i < totalPlayers; i++) {
-            this.players.push({
-                index: i,
-                name: `Bot ${PLAYER_NAMES[i]} 🤖`,
-                isBot: true,
-                color: PLAYER_COLORS[i],
-                hasCut: false,
-                pawns: [
-                    { id: 0, step: 0, finished: false, pairId: null },
-                    { id: 1, step: 0, finished: false, pairId: null },
-                    { id: 2, step: 0, finished: false, pairId: null },
-                    { id: 3, step: 0, finished: false, pairId: null }
-                ]
-            });
+        const botCount = 4 - humanCount;
+        if (botCount > 0) {
+            this.logMessage(`🎮 Game started: ${humanCount} Human + ${botCount} AI Bots. All 4 coins are in Home '✕'.`);
+        } else {
+            this.logMessage(`🎮 Game started: 4 Human Players. All coins are in Home '✕'.`);
         }
-        this.resetGameState();
-        this.logMessage(`🤖 Single Player started with ${totalPlayers - 1} AI opponents.`);
     }
 
     resetGameState() {
@@ -496,11 +441,9 @@ class ChowkaBaraApp {
             if (pawn.finished) return;
             if (visitedPartners.has(pawn.id)) return;
 
-            // Direct forward movement by exact points rolled!
             const targetStep = pawn.step + points;
             if (targetStep > 24) return;
 
-            // Inner ring (steps 16..24) requires at least one cut
             if (targetStep >= 16 && !player.hasCut) return;
 
             const isPair = pawn.pairId !== null;
@@ -518,9 +461,6 @@ class ChowkaBaraApp {
         return valid;
     }
 
-    /* -------------------------------------------------------------
-       JODI (PAIRING) IN THE INNER RING (STEPS 16..23)
-       ------------------------------------------------------------- */
     checkPairOpportunity() {
         const player = this.players[this.activePlayerIndex];
         if (!player || player.isBot) {
@@ -529,7 +469,6 @@ class ChowkaBaraApp {
             return;
         }
 
-        // Check if player has 2 unpaired coins in the inner track on the exact same square
         const innerUnpaired = player.pawns.filter(p => 16 <= p.step && p.step <= 23 && p.pairId === null && !p.finished);
         let foundPair = null;
 
@@ -640,10 +579,8 @@ class ChowkaBaraApp {
                     const opCoord = PLAYER_PATHS[opp.index][op.step];
                     if (opCoord[0] === tr && opCoord[1] === tc) {
                         const isTargetJodi = (op.pairId !== null);
-                        // A single coin cannot cut a Jodi!
                         if (isTargetJodi && !isAttackerJodi) return;
 
-                        // Captured! Reset to Home 'X'
                         op.step = 0;
                         if (isTargetJodi && op.pairId !== null) {
                             const partnerOp = opp.pawns[op.pairId];
@@ -799,7 +736,7 @@ class ChowkaBaraApp {
     }
 
     /* -------------------------------------------------------------
-       ONLINE MULTIPLAYER WEBSOCKETS (SERVER AI FALLBACK SYNC)
+       ONLINE MULTIPLAYER WEBSOCKETS (ROOMS & SERVER AI FALLBACK)
        ------------------------------------------------------------- */
     connectWS(callback) {
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
@@ -846,21 +783,8 @@ class ChowkaBaraApp {
     }
 
     createOnlineRoom() {
-        const nameInput = document.getElementById("onlinePlayerName").value.trim() || "Player 1";
         this.connectWS(() => {
-            this.sendWS({ action: "create_room", name: nameInput });
-        });
-    }
-
-    joinOnlineRoom() {
-        const code = document.getElementById("joinRoomCode").value.trim().toUpperCase();
-        const nameInput = document.getElementById("onlinePlayerName").value.trim() || "Player";
-        if (!code) {
-            alert("Please enter a room code.");
-            return;
-        }
-        this.connectWS(() => {
-            this.sendWS({ action: "join_room", code: code, name: nameInput });
+            this.sendWS({ action: "create_room", name: "Player 1" });
         });
     }
 
@@ -879,11 +803,12 @@ class ChowkaBaraApp {
             this.roomPill.classList.remove("hidden");
             this.roomCodeDisplay.textContent = msg.code;
             this.lobbyCodeSpan.textContent = msg.code;
+            this.multiChoiceSection.classList.add("hidden");
             this.lobbyWaiting.classList.remove("hidden");
 
             if (this.isHost) {
                 this.lobbyStartBtn.classList.remove("hidden");
-                this.lobbyStatusMsg.textContent = "Start whenever ready! Remaining seats auto-filled by AI.";
+                this.lobbyStatusMsg.textContent = "Start whenever ready! Remaining slots are auto-filled by AI.";
             } else {
                 this.lobbyStartBtn.classList.add("hidden");
                 this.lobbyStatusMsg.textContent = "Waiting for Host to start...";
@@ -896,14 +821,15 @@ class ChowkaBaraApp {
     }
 
     applyOnlineState(roomState) {
-        this.closeModal(this.modeModal);
+        if (roomState.status === "playing") {
+            this.closeModal(this.welcomeModal);
+        }
         this.gameStatus = roomState.status;
         this.activePlayerIndex = roomState.active_player_index;
         this.canRoll = roomState.can_roll;
         this.currentRoll = roomState.current_roll;
         this.rankings = roomState.rankings || [];
 
-        // Sync players
         this.players = roomState.players.map(p => ({
             index: p.index,
             name: p.name + (p.index === this.myPlayerIndex ? " (You)" : ""),
@@ -918,7 +844,6 @@ class ChowkaBaraApp {
             ]
         }));
 
-        // Sync pawns
         if (roomState.pawns) {
             roomState.pawns.forEach(bp => {
                 const player = this.players[bp.player_index];
@@ -930,7 +855,6 @@ class ChowkaBaraApp {
             });
         }
 
-        // Sync cowrie display
         if (roomState.current_roll) {
             CowrieRenderer.renderContainer(this.cowriesTrayEl, roomState.current_roll.cowries);
             this.rollPointsBadge.textContent = roomState.current_roll.points;
@@ -941,7 +865,6 @@ class ChowkaBaraApp {
             this.rollResultSummary.textContent = `${roomState.active_player_name}'s turn to roll!`;
         }
 
-        // Sync Move History
         if (roomState.move_history && roomState.move_history.length > 0) {
             const latest = roomState.move_history[roomState.move_history.length - 1];
             if (this.moveHistory[this.moveHistory.length - 1] !== latest) {
@@ -949,12 +872,10 @@ class ChowkaBaraApp {
             }
         }
 
-        // Sync Chat History
         if (roomState.chat_history) {
             this.renderChatMessages(roomState.chat_history);
         }
 
-        // Lobby waiting
         if (roomState.status === "waiting") {
             this.lobbyPlayersList.innerHTML = roomState.players.map(p => `
                 <div class="lobby-player-row">
@@ -964,7 +885,6 @@ class ChowkaBaraApp {
             `).join("");
         }
 
-        // Win check
         if (roomState.status === "finished" && roomState.winner !== null) {
             const winnerPlayer = this.players[roomState.winner];
             if (winnerPlayer) this.celebrateVictory(winnerPlayer);
@@ -1027,7 +947,7 @@ class ChowkaBaraApp {
         const isMyTurn = (this.mode === "online") ? (this.myPlayerIndex === this.activePlayerIndex) : true;
         const activePlayer = this.players[this.activePlayerIndex];
 
-        // Update inner ring cell visuals depending on active player's cut status
+        // Inner ring locked/unlocked visuals
         const innerUnlocked = activePlayer ? activePlayer.hasCut : false;
         document.querySelectorAll(".board-cell.inner-cell").forEach(cell => {
             if (innerUnlocked) {
@@ -1156,6 +1076,53 @@ class ChowkaBaraApp {
         `).join("");
 
         this.openModal(this.victoryModal);
+    }
+
+    async openLeaderboard() {
+        this.openModal(this.leaderboardModal);
+        const tbodyLeaders = document.getElementById("leaderboardTbody");
+        const tbodyRecent = document.getElementById("recentGamesTbody");
+        
+        try {
+            const [respL, respR] = await Promise.all([
+                fetch("/api/leaderboard"),
+                fetch("/api/records")
+            ]);
+            const leaders = await respL.json();
+            const recent = await respR.json();
+
+            if (leaders.length === 0) {
+                tbodyLeaders.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No records yet. Complete a match to enter the Hall of Fame!</td></tr>`;
+            } else {
+                tbodyLeaders.innerHTML = leaders.map((l, i) => `
+                    <tr>
+                        <td style="font-weight:bold; color: var(--gold-bright);">#${i + 1}</td>
+                        <td style="font-weight:bold;">${l.name}</td>
+                        <td>${l.played}</td>
+                        <td style="color:#00b894; font-weight:bold;">${l.won}</td>
+                        <td style="color:#e67e22;">${l.cuts}</td>
+                        <td>${l.win_rate}%</td>
+                    </tr>
+                `).join("");
+            }
+
+            if (recent.length === 0) {
+                tbodyRecent.innerHTML = `<tr><td colspan="6" style="text-align:center; color: var(--text-muted);">No matches recorded yet.</td></tr>`;
+            } else {
+                tbodyRecent.innerHTML = recent.map(r => `
+                    <tr>
+                        <td style="font-family:monospace; color:var(--gold);">${r.room_code}</td>
+                        <td style="font-weight:bold; color:${r.winner_color};">${r.winner_name}</td>
+                        <td>${r.human_players}P + ${r.bot_players} AI</td>
+                        <td>${r.turns}</td>
+                        <td>${r.cuts}</td>
+                        <td style="font-size:11px; color:var(--text-muted);">${r.date.split(' ')[0]}</td>
+                    </tr>
+                `).join("");
+            }
+        } catch (e) {
+            tbodyLeaders.innerHTML = `<tr><td colspan="6" style="color:#d63031;">Failed to load records from server.</td></tr>`;
+        }
     }
 
     logMessage(text) {
