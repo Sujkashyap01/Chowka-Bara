@@ -12,6 +12,39 @@
 </head>
 <body>
     <div class="app-wrapper">
+        <!-- Floating Chat Toast Notification -->
+        <div class="chat-toast-container" id="chatToastContainer"></div>
+
+        <!-- Floating Move Notification Toast -->
+        <div class="move-toast-container" id="moveToastContainer"></div>
+
+        <!-- Dramatic Cut / Kill Animated Banner Overlay with Animated Clash SVG -->
+        <div class="cut-overlay hidden" id="cutOverlay">
+            <div class="cut-banner-box">
+                <div class="cut-swords-anim">
+                    <svg class="battle-clash-svg" viewBox="0 0 120 120" width="100" height="100">
+                        <g class="sword-left">
+                            <line x1="20" y1="100" x2="90" y2="30" stroke="#f1c40f" stroke-width="6" stroke-linecap="round"/>
+                            <line x1="20" y1="100" x2="90" y2="30" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+                            <line x1="28" y1="84" x2="42" y2="92" stroke="#c0392b" stroke-width="7" stroke-linecap="round"/>
+                            <circle cx="20" cy="100" r="5" fill="#e74c3c"/>
+                        </g>
+                        <g class="sword-right">
+                            <line x1="100" y1="100" x2="30" y2="30" stroke="#f1c40f" stroke-width="6" stroke-linecap="round"/>
+                            <line x1="100" y1="100" x2="30" y2="30" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+                            <line x1="92" y1="84" x2="78" y2="92" stroke="#2980b9" stroke-width="7" stroke-linecap="round"/>
+                            <circle cx="100" cy="100" r="5" fill="#3498db"/>
+                        </g>
+                        <circle cx="60" cy="55" r="10" fill="#ffd700" class="spark-burst"/>
+                        <polygon points="60,32 64,48 80,52 66,60 70,76 58,64 44,72 52,58 38,50 54,48" fill="#ff7675" class="spark-star"/>
+                    </svg>
+                </div>
+                <div class="cut-headline">⚔️ STRIKE & CUT! ⚔️</div>
+                <div class="cut-subtext" id="cutSubtext">Arjuna captured Bot Blue!</div>
+                <div class="cut-badge">✨ Inner Ring Unlocked + Extra Roll! ✨</div>
+            </div>
+        </div>
+
         <!-- Top Navigation Bar -->
         <header class="top-nav">
             <div class="brand">
@@ -35,14 +68,15 @@
             </div>
         </header>
 
-        <!-- Main Game Layout: Clean, Focused 2-Column Design -->
+        <!-- Main Game Layout: Clean, Focused 2-Column Design with Enriched Big Board -->
         <main class="game-container">
             <!-- Center Stage: The 5x5 Board & Active Turn Bar -->
             <section class="board-stage">
-                <!-- Sleek Turn Status Bar -->
+                <!-- Sleek Turn Status Bar with Character Tag -->
                 <div class="turn-status-bar" id="turnStatusBar">
                     <div class="turn-player-pill" id="turnPlayerPill">
                         <span class="turn-dot" id="turnDot"></span>
+                        <span class="turn-player-avatar" id="turnPlayerAvatar">🏹</span>
                         <span class="turn-player-name" id="turnPlayerName">Red's Turn</span>
                     </div>
                     <div class="turn-action-hint" id="turnActionHint">
@@ -103,12 +137,14 @@
                 <div class="history-chat-card">
                     <div class="tab-header">
                         <button class="tab-btn active" id="tabFeedBtn">Game Feed</button>
-                        <button class="tab-btn" id="tabChatBtn">Chat</button>
+                        <button class="tab-btn" id="tabChatBtn">
+                            Chat <span class="unread-pill hidden" id="chatUnreadBadge">0</span>
+                        </button>
                     </div>
 
                     <div class="tab-content" id="tabFeed">
                         <ul class="activity-log" id="activityLog">
-                            <li>Welcome to Chowka Bara! All 4 coins start in Home '✕'.</li>
+                            <li>Welcome to Chowka Bara! All coins are in Home '✕'.</li>
                         </ul>
                     </div>
 
@@ -132,15 +168,36 @@
             <div class="welcome-header">
                 <div class="welcome-symbol">☸</div>
                 <h2>CHOWKA BARA</h2>
-                <span class="welcome-badge">Classical 5×5 Board Game</span>
-                <p class="welcome-sub">How many human players are playing?</p>
+                <span class="welcome-badge">Classical 5×5 Indian Board Game</span>
             </div>
+
+            <!-- Profile Customization: Name & Character Avatar Selection -->
+            <div class="profile-setup-box">
+                <div class="setup-row">
+                    <label for="playerNameInput">Your Name:</label>
+                    <input type="text" id="playerNameInput" value="Arjuna" maxlength="14" placeholder="Enter name">
+                </div>
+
+                <div class="avatar-picker-label">Choose Your Character Icon (Appears on your Coins):</div>
+                <div class="avatar-grid" id="avatarPickerGrid">
+                    <button class="avatar-btn active" data-avatar="🏹" title="Archer (Dhanurdhara)">🏹</button>
+                    <button class="avatar-btn" data-avatar="👑" title="King (Raja)">👑</button>
+                    <button class="avatar-btn" data-avatar="⚔️" title="Warrior (Yodha)">⚔️</button>
+                    <button class="avatar-btn" data-avatar="🦚" title="Peacock (Mayura)">🦚</button>
+                    <button class="avatar-btn" data-avatar="🦁" title="Lion (Simha)">🦁</button>
+                    <button class="avatar-btn" data-avatar="🐘" title="Elephant (Gaja)">🐘</button>
+                    <button class="avatar-btn" data-avatar="🌺" title="Royal Lotus (Padma)">🌺</button>
+                    <button class="avatar-btn" data-avatar="⚡" title="Thunderbolt (Vajra)">⚡</button>
+                </div>
+            </div>
+
+            <div class="welcome-sub-title">How many human players are playing?</div>
             
             <div class="welcome-player-cards">
                 <button class="player-select-card" data-players="1">
                     <div class="card-icon">👤</div>
                     <div class="card-title">1 Player (Solo)</div>
-                    <div class="card-desc">You play as Red vs <strong>3 AI Bots</strong></div>
+                    <div class="card-desc">You vs <strong>3 AI Bots</strong></div>
                     <span class="card-badge">Instant Play</span>
                 </button>
 
@@ -177,6 +234,15 @@
                         <h4>Pass & Play (Same Screen)</h4>
                         <p>Take turns on this device (remaining slots played by AI).</p>
                     </button>
+                </div>
+
+                <!-- Pass & Play Player Details Customizer -->
+                <div class="pass-play-setup hidden" id="passPlaySetup">
+                    <div class="section-divider"><span>SET PLAYER NAMES & CHARACTERS</span></div>
+                    <div class="extra-players-container" id="extraPlayersContainer">
+                        <!-- Injected by game.js: Player 2, 3, 4 names and avatars -->
+                    </div>
+                    <button id="startPassPlayBtn" class="btn btn-gold start-passplay-btn">⚔️ Start Game Now</button>
                 </div>
             </div>
 
@@ -293,7 +359,7 @@
                     <p>The 8 inner squares are shaded in rich terracotta saffron. <strong>A player cannot enter the inner ring until they have captured ("cut") at least one opponent's coin on an unsafe square!</strong></p>
                     <ul>
                         <li>Landing on an opponent coin on an un-safe square sends it back to their starting Home '✕'.</li>
-                        <li>Capturing earns an <strong>Immediate Extra Roll</strong> and unlocks the inner track.</li>
+                        <li>Capturing earns an <strong>Immediate Extra Roll</strong>, a victory banner, and unlocks the inner track.</li>
                     </ul>
                 </div>
 

@@ -202,13 +202,14 @@ class Room:
         self.move_history = []
         self.bot_task = None
 
-    def add_player(self, player_id, name, ws, is_bot=False):
+    def add_player(self, player_id, name, ws, is_bot=False, avatar="🏹"):
         if len(self.players) >= 4:
             return None
         index = len(self.players)
         player = {
             "id": player_id,
             "name": name,
+            "avatar": avatar,
             "ws": ws,
             "index": index,
             "color": PLAYER_COLORS[index],
@@ -228,10 +229,11 @@ class Room:
 
     def start_game(self):
         # Auto-fill remaining seats with AI Bots up to 4 players!
+        bot_avatars = ["🏹", "👑", "⚔️", "🦚"]
         human_count = len(self.players)
         for i in range(human_count, 4):
             bot_name = f"Bot {PLAYER_NAMES[i]} 🤖"
-            self.add_player(f"bot_{i}", bot_name, None, is_bot=True)
+            self.add_player(f"bot_{i}", bot_name, None, is_bot=True, avatar=bot_avatars[i])
 
         self.status = "playing"
         self.active_player_index = 0
@@ -487,6 +489,7 @@ class Room:
                 {
                     "id": p["id"],
                     "name": p["name"],
+                    "avatar": p.get("avatar", "🏹"),
                     "index": p["index"],
                     "color": p["color"],
                     "color_name": p["color_name"],
@@ -611,6 +614,7 @@ async def ws_handler(websocket):
 
             if action == "create_room":
                 name = (msg.get("name") or "Player 1").strip()[:16]
+                avatar = msg.get("avatar") or "🏹"
                 code = secrets.token_hex(2).upper()
                 while code in ROOMS:
                     code = secrets.token_hex(2).upper()
@@ -618,7 +622,7 @@ async def ws_handler(websocket):
                 room = Room(code, name)
                 ROOMS[code] = room
                 player_id = secrets.token_hex(4)
-                player = room.add_player(player_id, name, websocket)
+                player = room.add_player(player_id, name, websocket, avatar=avatar)
                 current_room = room
 
                 await websocket.send(json.dumps({
@@ -632,6 +636,7 @@ async def ws_handler(websocket):
             elif action == "join_room":
                 code = (msg.get("code") or "").strip().upper()
                 name = (msg.get("name") or "Player").strip()[:16]
+                avatar = msg.get("avatar") or "👑"
                 room = ROOMS.get(code)
                 if not room:
                     await websocket.send(json.dumps({"type": "error", "message": "Room not found."}))
@@ -644,7 +649,7 @@ async def ws_handler(websocket):
                     continue
 
                 player_id = secrets.token_hex(4)
-                player = room.add_player(player_id, name, websocket)
+                player = room.add_player(player_id, name, websocket, avatar=avatar)
                 current_room = room
 
                 await websocket.send(json.dumps({

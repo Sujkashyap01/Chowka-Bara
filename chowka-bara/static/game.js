@@ -1,6 +1,9 @@
 /**
  * Chowka Bara (Classical 5x5 Indian Board Game)
  * Client Engine supporting:
+ * - Enlarged 5x5 Board & Coins with Custom Character Avatars
+ * - Animated Cut / Kill Banner with War Gong & Sword Clash FX
+ * - Floating Chat Toast Notifications & Audio Chime
  * - Initial Landing Setup (1 Player vs 3 AI Bots, or 2/3/4 Players)
  * - Online Multiplayer Rooms with Instant Links and Server AI Auto-Fill
  * - Jodi (Double Coin Pairing) in Sacred Terracotta Inner Ring
@@ -29,18 +32,22 @@ const PLAYER_PATHS = {
 const SAFE_COORDS = new Set(["4,2", "2,4", "0,2", "2,0", "2,2"]);
 const PLAYER_COLORS = ["#d63031", "#0984e3", "#00b894", "#f39c12"];
 const PLAYER_NAMES = ["Red", "Blue", "Green", "Yellow"];
+const DEFAULT_AVATARS = ["🏹", "⚔️", "🦁", "👑"];
 
 class ChowkaBaraApp {
     constructor() {
         this.mode = "local"; // "local", "online"
         this.selectedHumanCount = 1;
+        this.chosenName = "Arjuna";
+        this.chosenAvatar = "🏹";
         this.activePlayerIndex = 0;
         this.canRoll = true;
         this.currentRoll = null; // { cowries: [0/1], points: int, bonus: bool }
         this.selectedPawnId = null;
         this.gameStatus = "playing"; // "playing", "finished"
+        this.unreadChatCount = 0;
         
-        // Players array: { index, name, isBot, color, pawns: [{id, step, finished, pairId}], hasCut: bool }
+        // Players array: { index, name, avatar, isBot, color, pawns: [{id, step, finished, pairId}], hasCut: bool }
         this.players = [];
         this.rankings = [];
         this.moveHistory = [];
@@ -66,12 +73,24 @@ class ChowkaBaraApp {
         this.rollPointsBadge = document.getElementById("rollPointsBadge");
         this.rollResultSummary = document.getElementById("rollResultSummary");
         this.turnDot = document.getElementById("turnDot");
+        this.turnPlayerAvatar = document.getElementById("turnPlayerAvatar");
         this.turnPlayerName = document.getElementById("turnPlayerName");
         this.turnActionHint = document.getElementById("turnActionHint");
         this.innerTrackBadge = document.getElementById("innerTrackBadge");
         this.activityLogEl = document.getElementById("activityLog");
         this.pairActionContainer = document.getElementById("pairActionContainer");
         this.pairJodiBtn = document.getElementById("pairJodiBtn");
+        
+        // Customization DOM
+        this.playerNameInput = document.getElementById("playerNameInput");
+        this.avatarPickerGrid = document.getElementById("avatarPickerGrid");
+        
+        // Overlays & Notifications
+        this.cutOverlay = document.getElementById("cutOverlay");
+        this.cutSubtext = document.getElementById("cutSubtext");
+        this.chatToastContainer = document.getElementById("chatToastContainer");
+        this.moveToastContainer = document.getElementById("moveToastContainer");
+        this.chatUnreadBadge = document.getElementById("chatUnreadBadge");
         
         // Modals
         this.welcomeModal = document.getElementById("welcomeModal");
@@ -97,6 +116,19 @@ class ChowkaBaraApp {
         this.chatMessages = document.getElementById("chatMessages");
         this.chatForm = document.getElementById("chatForm");
         this.chatInput = document.getElementById("chatInput");
+    }
+
+    /**
+     * Show a brief toast banner for a move.
+     */
+    showMoveToast(message) {
+        const toast = document.createElement('div');
+        toast.className = 'move-toast';
+        toast.textContent = message;
+        this.moveToastContainer.appendChild(toast);
+        setTimeout(() => {
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 2200);
     }
 
     initBoard() {
@@ -168,11 +200,22 @@ class ChowkaBaraApp {
         // Jodi Pairing Button
         this.pairJodiBtn.addEventListener("click", () => this.handlePairClick());
 
-        // Initial Welcome Player Selection Cards
+        // Character Avatar Picker Buttons
+        document.querySelectorAll(".avatar-btn").forEach(btn => {
+            btn.addEventListener("click", (e) => {
+                document.querySelectorAll(".avatar-btn").forEach(b => b.classList.remove("active"));
+                e.currentTarget.classList.add("active");
+                this.chosenAvatar = e.currentTarget.getAttribute("data-avatar");
+            });
+        });
+
+        // Player Selection Cards
         document.querySelectorAll(".player-select-card").forEach(btn => {
             btn.addEventListener("click", (e) => {
                 const count = parseInt(e.currentTarget.getAttribute("data-players"));
                 this.selectedHumanCount = count;
+                this.chosenName = (this.playerNameInput.value.trim() || "Arjuna");
+                
                 document.querySelectorAll(".player-select-card").forEach(c => c.classList.remove("active"));
                 e.currentTarget.classList.add("active");
 
@@ -184,30 +227,48 @@ class ChowkaBaraApp {
                 } else {
                     // Show options: Create Online Room OR Pass & Play (Same Screen)
                     this.multiChoiceSection.classList.remove("hidden");
+                    // Hide the pass-play detail section until user clicks Pass & Play
+                    const ppSetup = document.getElementById("passPlaySetup");
+                    if (ppSetup) ppSetup.classList.add("hidden");
                     this.multiChoiceSection.scrollIntoView({ behavior: 'smooth' });
+                    this.buildExtraPlayersUI();
                 }
             });
         });
 
         // Multi-choice triggers
         document.getElementById("chooseOnlineBtn").addEventListener("click", () => {
+            this.chosenName = (this.playerNameInput.value.trim() || "Arjuna");
             this.createOnlineRoom();
         });
 
         document.getElementById("choosePassPlayBtn").addEventListener("click", () => {
+            this.chosenName = (this.playerNameInput.value.trim() || "Arjuna");
             this.closeModal(this.welcomeModal);
+
+            // Collect extra player names/avatars if pass-and-play
+            if (this.extraPlayerInputs && this.extraPlayerInputs.length > 0) {
+                this.customHumanPlayers = this.extraPlayerInputs.map(inp => ({
+                    name: (inp.nameEl && inp.nameEl.value.trim()) || "",
+                    avatar: inp.selectedAvatar || "⚔️"
+                }));
+            } else {
+                this.customHumanPlayers = [];
+            }
+
             this.startStandardGame(this.selectedHumanCount);
         });
 
         // Join Room from Welcome Modal
         document.getElementById("welcomeJoinBtn").addEventListener("click", () => {
             const code = document.getElementById("welcomeJoinCode").value.trim().toUpperCase();
+            this.chosenName = (this.playerNameInput.value.trim() || "Player");
             if (!code) {
                 alert("Please enter a room code.");
                 return;
             }
             this.connectWS(() => {
-                this.sendWS({ action: "join_room", code: code, name: "Player" });
+                this.sendWS({ action: "join_room", code: code, name: this.chosenName, avatar: this.chosenAvatar });
             });
         });
 
@@ -228,6 +289,10 @@ class ChowkaBaraApp {
             this.tabFeedBtn.classList.remove("active");
             this.tabChat.classList.remove("hidden");
             this.tabFeed.classList.add("hidden");
+            // Clear unread badge
+            this.unreadChatCount = 0;
+            this.chatUnreadBadge.classList.add("hidden");
+            this.chatUnreadBadge.textContent = "0";
         });
 
         this.chatForm.addEventListener("submit", (e) => {
@@ -260,10 +325,9 @@ class ChowkaBaraApp {
             this.openModal(this.welcomeModal);
             document.getElementById("welcomeJoinCode").value = room.toUpperCase();
             this.connectWS(() => {
-                this.sendWS({ action: "join_room", code: room.toUpperCase(), name: "Player" });
+                this.sendWS({ action: "join_room", code: room.toUpperCase(), name: "Guest", avatar: "🦚" });
             });
         } else {
-            // Show initial landing screen asking player count
             this.openWelcomeSetup();
         }
     }
@@ -284,8 +348,48 @@ class ChowkaBaraApp {
     }
 
     /* -------------------------------------------------------------
+       DRAMATIC CUT / KILL NOTIFICATION OVERLAY
+       ------------------------------------------------------------- */
+    showCutBanner(attackerName, victimName) {
+        window.soundFX.playCapture();
+        this.cutSubtext.textContent = `${attackerName} captured ${victimName}'s coin!`;
+        this.cutOverlay.classList.remove("hidden");
+        setTimeout(() => {
+            this.cutOverlay.classList.add("hidden");
+        }, 2200);
+    }
+
+    /* -------------------------------------------------------------
+       FLOATING CHAT TOAST NOTIFICATION
+       ------------------------------------------------------------- */
+    showChatToast(sender, text, color) {
+        window.soundFX.playChatPing();
+
+        const toast = document.createElement("div");
+        toast.className = "chat-toast";
+        toast.innerHTML = `
+            <span style="font-size: 18px;">💬</span>
+            <div>
+                <strong style="color: ${color || 'var(--gold-bright)'}">${sender}:</strong> ${text}
+            </div>
+        `;
+        this.chatToastContainer.appendChild(toast);
+
+        // Remove after 3.2s
+        setTimeout(() => {
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 3400);
+
+        // If chat tab not active, increment unread badge
+        if (this.tabChat.classList.contains("hidden")) {
+            this.unreadChatCount++;
+            this.chatUnreadBadge.textContent = this.unreadChatCount;
+            this.chatUnreadBadge.classList.remove("hidden");
+        }
+    }
+
+    /* -------------------------------------------------------------
        GAME SETUP: ALL 4 COINS START IN HOME 'X' (STEP 0)
-       humanCount: 1..4 (remaining slots played by smart AI Bots)
        ------------------------------------------------------------- */
     startStandardGame(humanCount = 1) {
         this.disconnectWS();
@@ -293,16 +397,31 @@ class ChowkaBaraApp {
         this.selectedHumanCount = humanCount;
         this.roomPill.classList.add("hidden");
 
+        const customName = this.chosenName || "Arjuna";
+        const customAvatar = this.chosenAvatar || "🏹";
+
         this.players = [];
         for (let i = 0; i < 4; i++) {
             const isHuman = (i < humanCount);
-            const name = isHuman 
-                ? (humanCount === 1 ? "You (Red)" : `Player ${i + 1} (${PLAYER_NAMES[i]})`)
-                : `Bot ${PLAYER_NAMES[i]} 🤖`;
+            let name, avatar;
+
+            if (i === 0) {
+                name = customName;
+                avatar = customAvatar;
+            } else if (isHuman) {
+                // Use custom pass-and-play input if available
+                const extra = this.customHumanPlayers && this.customHumanPlayers[i - 1];
+                name = (extra && extra.name) ? extra.name : `Player ${i + 1}`;
+                avatar = (extra && extra.avatar) ? extra.avatar : DEFAULT_AVATARS[i];
+            } else {
+                name = `Bot ${PLAYER_NAMES[i]} 🤖`;
+                avatar = DEFAULT_AVATARS[i];
+            }
 
             this.players.push({
                 index: i,
                 name: name,
+                avatar: avatar,
                 isBot: !isHuman,
                 color: PLAYER_COLORS[i],
                 hasCut: false,
@@ -317,9 +436,9 @@ class ChowkaBaraApp {
         this.resetGameState();
         const botCount = 4 - humanCount;
         if (botCount > 0) {
-            this.logMessage(`🎮 Game started: ${humanCount} Human + ${botCount} AI Bots. All 4 coins are in Home '✕'.`);
+            this.logMessage(`🎮 Game started: ${humanCount} Human (${customName} ${customAvatar}) + ${botCount} AI Bots.`);
         } else {
-            this.logMessage(`🎮 Game started: 4 Human Players. All coins are in Home '✕'.`);
+            this.logMessage(`🎮 Game started: 4 Human Players.`);
         }
     }
 
@@ -338,6 +457,7 @@ class ChowkaBaraApp {
         this.clearHighlights();
         this.checkPairOpportunity();
         this.updateBoardPawns();
+        this.renderPawnNametags();
         this.updateTurnUI();
     }
 
@@ -394,7 +514,7 @@ class ChowkaBaraApp {
         this.rollPointsBadge.classList.remove("hidden");
 
         const activePlayer = this.players[this.activePlayerIndex];
-        let summaryText = `${activePlayer.name} rolled ${title}`;
+        let summaryText = `${activePlayer.name} ${activePlayer.avatar} rolled ${title}`;
         if (bonus) {
             summaryText += " ✨ Bonus Roll!";
             window.soundFX.playBonusTurn();
@@ -423,6 +543,7 @@ class ChowkaBaraApp {
         this.turnActionHint.textContent = `Click any glowing coin to move ${points} square${points > 1 ? 's' : ''}`;
         this.checkPairOpportunity();
         this.updateBoardPawns();
+        this.renderPawnNametags();
         this.updateTurnUI();
 
         if (activePlayer.isBot) {
@@ -510,6 +631,7 @@ class ChowkaBaraApp {
         this.pairActionContainer.classList.add("hidden");
         this.potentialPair = null;
         this.updateBoardPawns();
+        this.renderPawnNametags();
     }
 
     highlightMoveTarget(pawnId) {
@@ -598,7 +720,7 @@ class ChowkaBaraApp {
 
         if (captured) {
             player.hasCut = true;
-            window.soundFX.playCapture();
+            this.showCutBanner(player.name, capturedPlayerName);
             this.logMessage(`⚔️ ${player.name} CUT ${capturedPlayerName}'s coin! Inner ring UNLOCKED + Extra Roll!`);
         } else {
             const label = partner ? "JODI (Pair)" : `coin #${pawnId + 1}`;
@@ -626,6 +748,20 @@ class ChowkaBaraApp {
         this.clearHighlights();
         this.checkPairOpportunity();
         this.updateBoardPawns();
+        this.renderPawnNametags();
+
+        // Show move toast
+        if (!captured) {
+            const label = partner ? "Jodi" : `coin #${pawnId + 1}`;
+            this.showMoveToast(`${player.avatar} ${player.name} moved ${label} +${points}`);
+        }
+
+        // Flash destination cell
+        const destCell = document.querySelector(`.board-cell[data-row="${tr}"][data-col="${tc}"]`);
+        if (destCell) {
+            destCell.classList.add("recent-move-pulse");
+            setTimeout(() => destCell.classList.remove("recent-move-pulse"), 900);
+        }
 
         if (this.gameStatus === "finished") return;
 
@@ -657,6 +793,7 @@ class ChowkaBaraApp {
 
         this.checkPairOpportunity();
         this.updateBoardPawns();
+        this.renderPawnNametags();
         this.updateTurnUI();
 
         const nextPlayer = this.players[this.activePlayerIndex];
@@ -784,7 +921,11 @@ class ChowkaBaraApp {
 
     createOnlineRoom() {
         this.connectWS(() => {
-            this.sendWS({ action: "create_room", name: "Player 1" });
+            this.sendWS({ 
+                action: "create_room", 
+                name: this.chosenName || "Player 1", 
+                avatar: this.chosenAvatar || "🏹" 
+            });
         });
     }
 
@@ -830,9 +971,13 @@ class ChowkaBaraApp {
         this.currentRoll = roomState.current_roll;
         this.rankings = roomState.rankings || [];
 
+        // Track cuts for dramatic banner
+        const prevHistory = this.moveHistory.length;
+
         this.players = roomState.players.map(p => ({
             index: p.index,
             name: p.name + (p.index === this.myPlayerIndex ? " (You)" : ""),
+            avatar: p.avatar || DEFAULT_AVATARS[p.index],
             isBot: p.is_bot,
             color: p.color,
             hasCut: p.has_cut,
@@ -865,21 +1010,31 @@ class ChowkaBaraApp {
             this.rollResultSummary.textContent = `${roomState.active_player_name}'s turn to roll!`;
         }
 
+        // Sync Move History & check for CUT
         if (roomState.move_history && roomState.move_history.length > 0) {
             const latest = roomState.move_history[roomState.move_history.length - 1];
             if (this.moveHistory[this.moveHistory.length - 1] !== latest) {
                 this.logMessage(latest);
+                if (latest.includes("CUT") && prevHistory > 0) {
+                    this.showCutBanner("Combat Alert", latest);
+                }
             }
         }
 
+        // Sync Chat History
         if (roomState.chat_history) {
+            const prevChatCount = this.chatMessages.children.length;
             this.renderChatMessages(roomState.chat_history);
+            if (roomState.chat_history.length > prevChatCount && prevChatCount > 0) {
+                const latestMsg = roomState.chat_history[roomState.chat_history.length - 1];
+                this.showChatToast(latestMsg.sender, latestMsg.text, latestMsg.color);
+            }
         }
 
         if (roomState.status === "waiting") {
             this.lobbyPlayersList.innerHTML = roomState.players.map(p => `
                 <div class="lobby-player-row">
-                    <span style="color: ${p.color}; font-weight: bold;">● ${p.name} ${p.is_host ? '👑 (Host)' : ''}</span>
+                    <span style="color: ${p.color}; font-weight: bold;">● ${p.avatar || '👤'} ${p.name} ${p.is_host ? '👑 (Host)' : ''}</span>
                     <span>${p.connected ? '✅ Ready' : '❌ Left'}</span>
                 </div>
             `).join("");
@@ -892,6 +1047,7 @@ class ChowkaBaraApp {
 
         this.checkPairOpportunity();
         this.updateBoardPawns();
+        this.renderPawnNametags();
         this.updateTurnUI();
     }
 
@@ -911,8 +1067,9 @@ class ChowkaBaraApp {
             this.sendWS({ action: "chat", text: text });
         } else {
             const activePlayer = this.players[this.activePlayerIndex];
-            const msg = { sender: activePlayer.name, color: activePlayer.color, text: text };
+            const msg = { sender: `${activePlayer.name} ${activePlayer.avatar}`, color: activePlayer.color, text: text };
             this.appendChatMessage(msg);
+            this.showChatToast(msg.sender, msg.text, msg.color);
         }
     }
 
@@ -939,7 +1096,7 @@ class ChowkaBaraApp {
     }
 
     /* -------------------------------------------------------------
-       BOARD COINS RENDERING ON 5X5 GRID & INNER LOCK INDICATORS
+       BOARD COINS RENDERING ON 5X5 GRID WITH CHARACTER ICONS
        ------------------------------------------------------------- */
     updateBoardPawns() {
         document.querySelectorAll(".pawns-cluster").forEach(c => c.innerHTML = "");
@@ -994,13 +1151,18 @@ class ChowkaBaraApp {
                 
                 pEl.className = `pawn-piece ${count === 1 ? 'single-pawn' : ''} ${isJodi ? 'is-jodi' : ''} ${this.selectedPawnId === pawn.id && player.index === this.activePlayerIndex ? 'selected' : ''}`;
                 pEl.style.setProperty("--pawn-color", player.color);
-                pEl.innerHTML = pawn.finished ? "★" : (isJodi ? "2x" : pawn.id + 1);
+                
+                // Show Character Avatar Icon on the coin!
+                const icon = pawn.finished ? "★" : (isJodi ? "🔗" : (player.avatar || "●"));
+                pEl.innerHTML = `${icon}<span class="pawn-num-badge">${pawn.id + 1}</span>`;
+
+                pEl.title = `${player.name}'s Coin #${pawn.id + 1}`;
 
                 if (player.index === this.activePlayerIndex && validMovePawnIds.has(pawn.id)) {
                     pEl.classList.add("clickable");
                     pEl.title = isJodi 
                         ? `Click to move JODI (2 Paired Coins) by ${this.currentRoll.points} squares!`
-                        : `Click to move coin #${pawn.id + 1} by ${this.currentRoll.points} squares!`;
+                        : `Click to move ${player.name}'s coin by ${this.currentRoll.points} squares!`;
 
                     pEl.addEventListener("mouseenter", () => {
                         this.highlightMoveTarget(pawn.id);
@@ -1023,6 +1185,7 @@ class ChowkaBaraApp {
 
         this.turnDot.style.background = activePlayer.color;
         this.turnDot.style.boxShadow = `0 0 10px ${activePlayer.color}`;
+        this.turnPlayerAvatar.textContent = activePlayer.avatar || "🏹";
         this.turnPlayerName.textContent = `${activePlayer.name}'s Turn`;
         this.turnPlayerName.style.color = activePlayer.color;
 
@@ -1064,13 +1227,13 @@ class ChowkaBaraApp {
         window.soundFX.playVictory();
 
         document.getElementById("victoryTitle").textContent = "VICTORY!";
-        document.getElementById("victorySubtitle").textContent = `${winner.name} has guided all 4 coins to Swarga!`;
+        document.getElementById("victorySubtitle").textContent = `${winner.name} ${winner.avatar} has guided all 4 coins to Swarga!`;
 
         const rankingsBox = document.getElementById("rankingsBox");
         rankingsBox.innerHTML = this.rankings.map((pid, idx) => `
             <div class="ranking-item">
                 <span style="font-weight: bold; color: var(--gold-bright);">#${idx + 1}</span>
-                <span style="color: ${this.players[pid].color}; font-weight: bold;">${this.players[pid].name}</span>
+                <span style="color: ${this.players[pid].color}; font-weight: bold;">${this.players[pid].avatar} ${this.players[pid].name}</span>
                 <span>👑 Champion</span>
             </div>
         `).join("");
@@ -1133,6 +1296,95 @@ class ChowkaBaraApp {
         li.textContent = text;
         this.activityLogEl.appendChild(li);
         this.activityLogEl.scrollTop = this.activityLogEl.scrollHeight;
+    }
+
+    /* -------------------------------------------------------------
+       RENDER PLAYER NAME TAGS ABOVE EACH COIN ON THE BOARD
+       ------------------------------------------------------------- */
+    renderPawnNametags() {
+        // Remove any stale tags
+        document.querySelectorAll(".pawn-top-nametag").forEach(t => t.remove());
+
+        this.players.forEach(p => {
+            const visited = new Set();
+            p.pawns.forEach(pawn => {
+                if (pawn.finished || pawn.step === 0) return;
+                const [r, c] = PLAYER_PATHS[p.index][pawn.step];
+                const key = `${r},${c}`;
+                if (visited.has(key)) return; // one tag per cell per player
+                visited.add(key);
+
+                const cluster = document.getElementById(`cluster-${r}-${c}`);
+                if (!cluster) return;
+
+                const tag = document.createElement("div");
+                tag.className = "pawn-top-nametag";
+                tag.style.color = p.color;
+                tag.textContent = `${p.avatar} ${p.name}`;
+                cluster.appendChild(tag);
+            });
+        });
+    }
+
+    /* -------------------------------------------------------------
+       PASS-AND-PLAY: BUILD EXTRA HUMAN PLAYER NAME/AVATAR UI
+       ------------------------------------------------------------- */
+    buildExtraPlayersUI() {
+        const container = document.getElementById("extraPlayersContainer");
+        if (!container) return;
+
+        container.innerHTML = "";
+
+        const extraCount = this.selectedHumanCount - 1;
+        if (extraCount <= 0) {
+            container.classList.add("hidden");
+            const ppSetup = document.getElementById("passPlaySetup");
+            if (ppSetup) ppSetup.classList.add("hidden");
+            return;
+        }
+
+        container.classList.remove("hidden");
+        const ppSetup = document.getElementById("passPlaySetup");
+        if (ppSetup) ppSetup.classList.remove("hidden");
+
+        const header = document.createElement("div");
+        header.className = "extra-players-header";
+        header.textContent = "Name the other players:";
+        container.appendChild(header);
+
+        this.extraPlayerInputs = [];
+
+        for (let i = 1; i < this.selectedHumanCount; i++) {
+            const row = document.createElement("div");
+            row.className = "extra-player-row";
+
+            const colorDot = `<span style="color:${PLAYER_COLORS[i]}; font-size:18px;">●</span>`;
+            const avatarOpts = DEFAULT_AVATARS.map((av, idx) =>
+                `<button class="avatar-btn extra-av${idx === i ? " active" : ""}" data-avatar="${av}" title="${av}">${av}</button>`
+            ).join("");
+
+            row.innerHTML = `
+                <div class="extra-player-label">${colorDot} Player ${i + 1}</div>
+                <input class="extra-name-input" type="text" placeholder="Player ${i + 1}" maxlength="12" />
+                <div class="extra-av-grid">${avatarOpts}</div>`;
+            container.appendChild(row);
+
+            // Track selection
+            const inputData = { nameEl: null, avatarEl: null, selectedAvatar: DEFAULT_AVATARS[i] };
+            this.extraPlayerInputs.push(inputData);
+
+            setTimeout(() => {
+                inputData.nameEl = row.querySelector(".extra-name-input");
+                const avBtns = row.querySelectorAll(".extra-av-grid .avatar-btn");
+                avBtns.forEach(btn => {
+                    btn.addEventListener("click", e => {
+                        avBtns.forEach(b => b.classList.remove("active"));
+                        e.currentTarget.classList.add("active");
+                        inputData.selectedAvatar = e.currentTarget.getAttribute("data-avatar");
+                    });
+                });
+            }, 0);
+        }
     }
 }
 
